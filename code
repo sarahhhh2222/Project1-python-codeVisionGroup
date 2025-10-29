@@ -1,0 +1,269 @@
+import random
+import json
+import os
+from datetime import datetime
+
+# ========================
+# Group Name: 🚀 Code Vision
+# ========================
+# Team Members & Roles:
+# 🎤 RAHAF ELNAZEIR ALI
+# 🎨 Juwan alqarni
+# 👩‍💻 Sarah Alzubairi
+# 👩‍💻 SHAMS HUSSEIN SADIG BUKHARI
+# 🧑‍💻 ABDULILAH AL RIFAI
+# ========================
+
+# ========================
+# Functions for File I/O (Persistence)
+# ========================
+FILE_NAME = "schedule_data.json"
+
+
+def load_subjects(filename=FILE_NAME):
+    """Loads subjects list from a JSON file."""
+    if os.path.exists(filename) and os.path.getsize(filename) > 0:
+        try:
+            with open(filename, 'r') as f:
+                return json.load(f)
+        except json.JSONDecodeError:
+            print("Warning: Could not read previous schedule data. Starting fresh.")
+            return None
+    return None
+
+
+def save_subjects(data, filename=FILE_NAME):
+    """Saves the current subjects list to a JSON file."""
+    try:
+        with open(filename, 'w') as f:
+            json.dump(data, f, indent=4)
+    except IOError:
+        print("Error: Could not save the subject data to file.")
+
+
+# ========================
+# Function to generate study schedule
+# ========================
+def study_organizer():
+    # Print title
+    print("\n🌟========== STUDY ORGANIZER & TIME CAPSULE =========🌟\n")
+
+    # Empty list to store subjects or load existing data
+    subjects_list = load_subjects()
+
+    if subjects_list is None:
+        subjects_list = []
+        print("Welcome! Let's set up your subjects for the first time.")
+
+        # Ask user how many subjects
+        while True:
+            try:
+                number_of_subjects = int(input("How many subjects? "))
+                if number_of_subjects > 0:
+                    break
+                print("Please enter a number greater than 0.")
+            except ValueError:
+                print("Please enter a valid number.")
+
+        # Get subject names and difficulty
+        for i in range(number_of_subjects):
+            subject_name = input(f"\nEnter subject {i + 1} name: ")
+            while True:
+                print("Difficulty levels: 🟢 easy | 🟡 medium | 🔴 hard")
+                subject_difficulty = input(f"Difficulty of {subject_name}? ").lower()
+                if subject_difficulty in ['easy', 'medium', 'hard']:
+                    break
+                print("Please enter: easy, medium, or hard only.")
+
+            # Initialize with Time Capsule field
+            subjects_list.append({
+                'subject_name': subject_name,
+                'subject_difficulty': subject_difficulty,
+                'study_count': 0,
+                'time_capsule': {'note': None, 'date_saved': None}
+            })
+    else:
+        print("Previous subject list loaded successfully.")
+        # Ensure Time Capsule field is present in old subjects for safety
+        for sub in subjects_list:
+            if 'time_capsule' not in sub:
+                sub['time_capsule'] = {'note': None, 'date_saved': None}
+
+    if not subjects_list:
+        print("Subject list is empty. Exiting.")
+        return
+
+        # ========================
+    # Option to edit subjects, custom study time, and manage capsule
+    # ========================
+    while True:
+        print("\nYour subjects:")
+        for idx, sub in enumerate(subjects_list, start=1):
+            time_info = f"{sub.get('custom_hours', 'auto')}h {sub.get('custom_minutes', 'auto')}m" if 'custom_hours' in sub else "auto"
+            capsule_status = "✅ Capsule Ready" if sub['time_capsule']['note'] else "❌ Empty Capsule"
+            print(
+                f"{idx}. {sub['subject_name']} ({sub['subject_difficulty']}) - Time: {time_info} | Capsule: {capsule_status}")
+
+        edit = input("Do you want to edit a subject, time, or manage capsule? (yes/no): ").lower()
+        if edit != 'yes':
+            break
+
+        try:
+            choice = int(input("Enter the number of the subject to edit: "))
+            if 1 <= choice <= len(subjects_list):
+                subject_to_edit = subjects_list[choice - 1]
+
+                # Ask user what they want to edit
+                action = input("Edit (N)ame, (D)ifficulty, (T)ime, or (C)apsule Note? ").upper()
+
+                if action == 'N':
+                    new_name = input(
+                        f"Enter new name for {subject_to_edit['subject_name']} (or press Enter to keep it): ")
+                    if new_name:
+                        subject_to_edit['subject_name'] = new_name
+
+                elif action == 'D':
+                    while True:
+                        new_diff = input(
+                            f"Enter new difficulty (easy/medium/hard) for {subject_to_edit['subject_name']} (or press Enter to keep it): ").lower()
+                        if new_diff in ['easy', 'medium', 'hard', '']:
+                            if new_diff:
+                                subject_to_edit['subject_difficulty'] = new_diff
+                            break
+                        else:
+                            print("Please enter only: easy, medium, or hard")
+
+                elif action == 'T':
+                    # Edit custom hours
+                    while True:
+                        custom_hours = input(
+                            f"Enter custom hours for {subject_to_edit['subject_name']} (or Enter for auto): ")
+                        if custom_hours == '':
+                            subject_to_edit.pop('custom_hours', None)
+                            break
+                        elif custom_hours.isdigit() and int(custom_hours) >= 0:
+                            subject_to_edit['custom_hours'] = int(custom_hours)
+                            break
+                        else:
+                            print("Please enter a valid non-negative number for hours or press Enter.")
+
+                    # Edit custom minutes
+                    while True:
+                        custom_minutes = input(
+                            f"Enter custom minutes for {subject_to_edit['subject_name']} (or Enter for auto): ")
+                        if custom_minutes == '':
+                            subject_to_edit.pop('custom_minutes', None)
+                            break
+                        elif custom_minutes.isdigit() and 0 <= int(custom_minutes) < 60:
+                            subject_to_edit['custom_minutes'] = int(custom_minutes)
+                            break
+                        else:
+                            print("Please enter minutes between 0-59 or press Enter.")
+
+                elif action == 'C':
+                    # ========================
+                    # Time Capsule Management
+                    # ========================
+                    capsule = subject_to_edit['time_capsule']
+                    current_note = capsule['note']
+
+                    print(f"\n--- Time Capsule for {subject_to_edit['subject_name']} ---")
+                    if current_note:
+                        print(f"Current Note (Saved: {capsule['date_saved']}):\n{current_note}")
+                    else:
+                        print("Capsule is currently empty.")
+
+                    new_note = input(
+                        "Enter NEW note/summary (or press Enter to KEEP current, or type DELETE to erase): ")
+
+                    if new_note.upper() == 'DELETE':
+                        capsule['note'] = None
+                        capsule['date_saved'] = None
+                        print(f"Time Capsule for {subject_to_edit['subject_name']} cleared.")
+                    elif new_note != '':
+                        capsule['note'] = new_note
+                        capsule['date_saved'] = datetime.now().strftime("%Y-%m-%d %H:%M")
+                        print(f"Time Capsule for {subject_to_edit['subject_name']} saved successfully.")
+                    else:
+                        print("No change made to the capsule.")
+
+                else:
+                    print("Invalid action. Please choose N, D, T, or C.")
+            else:
+                print("Invalid number.")
+        except ValueError:
+            print("Please enter a valid number.")
+    # ========================
+
+    # List of days and minutes options
+    days_of_week = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    study_minutes_list = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
+
+    # Motivational quotes
+    motivational_quotes = [
+        "📚 Stay consistent, your future self will thank you!",
+        "🌸 Every hour you study is a step toward success!",
+        "💪 You’re smarter than you think. Keep it up!",
+        "🌟 Believe in yourself — you’ve got this!"
+    ]
+
+    # Function to decide study hours based on difficulty
+    def get_study_hours(subject_difficulty):
+        if subject_difficulty == 'hard':
+            return random.randint(5, 7)
+        elif subject_difficulty == 'medium':
+            return random.randint(3, 5)
+        else:
+            return random.randint(2, 3)
+
+    # Print schedule header
+    print("\n✨ YOUR WEEKLY STUDY SCHEDULE ✨")
+    print("═════════════════════════════════════")
+
+    # Loop for each day
+    for day in days_of_week:
+        print(f"\n🌙 {day}")
+        print("───────────────────────────────")
+
+        # Choose subjects fairly based on least studied
+        subjects_list.sort(key=lambda s: s['study_count'])
+        chosen_subjects = random.sample(subjects_list[:max(2, len(subjects_list) // 2)], min(2, len(subjects_list)))
+
+        # Loop through chosen subjects
+        for subject in chosen_subjects:
+            # Use custom time if available, else generate randomly
+            study_hours = subject.get('custom_hours', get_study_hours(subject['subject_difficulty']))
+            study_minutes = subject.get('custom_minutes', random.choice(study_minutes_list))
+            subject['study_count'] += 1
+
+            # Choose emoji for difficulty
+            if subject['subject_difficulty'] == 'hard':
+                difficulty_icon = '🔴'
+            elif subject['subject_difficulty'] == 'medium':
+                difficulty_icon = '🟡'
+            else:
+                difficulty_icon = '🟢'
+
+            # Print formatted schedule line
+            print(
+                f"📘 {subject['subject_name']:<12} {difficulty_icon} {subject['subject_difficulty'].capitalize():<7} → {study_hours}h {f'{study_minutes}m' if study_minutes else ''}")
+
+    # Print motivational quote at the end
+    print("\n═════════════════════════════════════")
+    print(random.choice(motivational_quotes))
+    print("═════════════════════════════════════")
+
+    # Save the updated list (File I/O)
+    save_subjects(subjects_list)
+
+
+# ========================
+# Main loop to repeat program
+# ========================
+while True:
+    study_organizer()
+    create_again = input("\nDo you want to create another schedule? (yes/no): ").lower()
+    if create_again != 'yes':
+        print("\nGoodbye! 💫 Stay productive and keep shining! 🌸")
+        break
+    print("\n" + "=" * 50+"\n")
